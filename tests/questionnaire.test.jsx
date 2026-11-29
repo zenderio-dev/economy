@@ -111,6 +111,28 @@ test('отличает ООО, непубличное АО и ПАО в резу
   expect(heading.textContent).toContain('Предварительно');
 });
 
+test('показывает шесть базовых вопросов и добавляет уточнения только внизу', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+
+  const visibleNumbers = () => [...document.querySelectorAll('.questionnaire .question-number')].map(node => node.textContent);
+  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.']);
+  const profit = screen.getByRole('radiogroup', { name: profitQuestion });
+  expect(profit.compareDocumentPosition(trigger(funding)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  await fillBusiness(user);
+  expect(visibleNumbers()).toHaveLength(6);
+  answerNumber('Сколько будет учредителей?', '5');
+  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.']);
+  answerNumber('Сколько учредителей будут лично работать в проекте?', '4');
+  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.']);
+
+  await choose(user, profitQuestion, nonprofit);
+  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.']);
+  expect(trigger(funding)).toBeTruthy();
+  expect(screen.getByRole('radiogroup', { name: risk })).toBeTruthy();
+});
+
 test('использует общие вопросы для КФХ и кооператива', async () => {
   const user = userEvent.setup();
   render(<App />);
@@ -154,7 +176,8 @@ test('деятельность и членство определяют резу
   answerNumber('Сколько будет учредителей?', '5');
   await user.click(feature(property));
   await choose(user, profitQuestion, nonprofit);
-  expect(screen.queryByRole('button', { name: /Как планируете привлекать инвесторов/ })).toBeNull();
+  expect(trigger(funding)).toBeTruthy();
+  expect(screen.getByRole('radiogroup', { name: risk })).toBeTruthy();
 
   submit();
   expect(screen.getByRole('heading', { name: /^Предварительный вариант: Товарищество/ })).toBeTruthy();

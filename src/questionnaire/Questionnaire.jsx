@@ -9,6 +9,13 @@ export function Questionnaire({ onChange, onSubmit }) {
   const [answers, setAnswers] = useState({});
   const [needsClarification, setNeedsClarification] = useState(false);
   const purpose = selectPurpose(answers);
+  let questionNumber = 0;
+  const visibleSections = questionSections.map(section => ({
+    ...section,
+    fields: section.fields
+      .filter(({ when }) => !when || when(answers))
+      .map(field => ({ ...field, number: ++questionNumber })),
+  })).filter(section => section.fields.length);
 
   function updateAnswer(name, value) {
     setAnswers(current => ({ ...current, [name]: value }));
@@ -30,7 +37,7 @@ export function Questionnaire({ onChange, onSubmit }) {
   return (
     <Form className="panel questionnaire" onSubmit={submit}>
       <div className="intro"><h1 id="picker-heading" tabIndex={-1}>Как оформить ваш проект?</h1></div>
-      {questionSections.map(section => (
+      {visibleSections.map(section => (
         <QuestionSection key={section.title} {...section} answers={answers} onChange={updateAnswer} />
       ))}
       <div className="form-actions">

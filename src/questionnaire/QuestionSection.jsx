@@ -6,21 +6,20 @@ import { SelectField } from '../ui/SelectField.jsx';
 const controls = { checkbox: CheckboxField, number: NumberField, radio: RadioField, select: SelectField };
 
 export function QuestionSection({ title, fields, answers, onChange }) {
-  const activeFields = fields.filter(field => !field.when || field.when(answers));
-  if (!activeFields.length) return null;
-
   return (
     <section className="form-section">
       <h2>{title}</h2>
       <div className="form-grid">
-        {activeFields.map(({ when, type = 'select', max, number, ...field }) => {
+        {fields.map(({ when, type = 'select', max, required, number, ...field }) => {
           const Control = controls[type];
           const maximum = typeof max === 'function' ? max(answers) : max;
+          const isRequired = typeof required === 'function' ? required(answers) : required;
           return (
             <Control
               key={field.name}
               {...field}
               max={maximum}
+              required={isRequired}
               value={answers[field.name] ?? ''}
               onChange={onChange}
               labelPrefix={<span className="question-number" aria-hidden="true">{number}.</span>}

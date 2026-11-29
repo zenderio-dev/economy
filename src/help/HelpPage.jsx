@@ -3,11 +3,10 @@ import { explanations } from './explanations.js';
 import { FormCatalog } from './FormCatalog.jsx';
 import './help.css';
 
-function QuestionExplanation({ id, label, number, expanded }) {
+function QuestionExplanation({ id, label, expanded }) {
   return (
     <details className="guide-entry" open={expanded || undefined}>
       <summary id={id} tabIndex={0}>
-        <span className="guide-question-number">{number}</span>
         <span>{label}</span>
       </summary>
       <div className="guide-answer">
@@ -36,8 +35,8 @@ export function HelpPage({ question }) {
           {questionSections.map(({ title, fields }) => (
             <div className="guide-question-group" key={title}>
               <h3>{title}</h3>
-              {fields.map(({ name, label, number }) => (
-                <QuestionExplanation key={name} id={name} label={label} number={number} expanded={name === question} />
+              {fields.map(({ name, label }) => (
+                <QuestionExplanation key={name} id={name} label={label} expanded={name === question} />
               ))}
             </div>
           ))}
