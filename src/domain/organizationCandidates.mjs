@@ -65,6 +65,7 @@ export function nonprofitCandidates(answers) {
     ], [
       [Boolean(answers.socialGoal) && !matchesGoal, 'Назначение формы не соответствует основной задаче.'],
       [!isUnconfirmed(answers.membership) && answers.membership !== rule.membership, rule.membershipConflict],
+      [answers.fundingSource === 'fees' && answers.membership === 'no', 'Членские взносы предполагают членство. Уточните источник средств.'],
       [key === 'institution' && founders !== 1, 'Учреждение создаёт один собственник.'],
       [key === 'association' && founders < 2, 'Для ассоциации нужно не менее двух учредителей.'],
       [matchesGoal && isPublicAssociation && maximumIndividualFounders < 3,

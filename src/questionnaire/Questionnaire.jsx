@@ -35,7 +35,7 @@ export function Questionnaire({ onChange, onSubmit }) {
   }
 
   return (
-    <Form className="panel questionnaire" onSubmit={submit}>
+    <Form id="project-questionnaire" className="panel questionnaire" onSubmit={submit}>
       <div className="intro"><h1 id="picker-heading" tabIndex={-1}>Подберите правовую форму</h1></div>
       {visibleSections.map(section => (
         <QuestionSection key={section.title} {...section} answers={answers} onChange={updateAnswer} />

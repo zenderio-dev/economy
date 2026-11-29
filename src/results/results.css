@@ -216,3 +216,15 @@
     padding-inline: 0.625rem;
   }
 }
+
+.finance-assumptions summary {
+  min-height: 2.75rem;
+  padding-block: 0.55rem;
+  color: var(--brand-dark);
+  cursor: pointer;
+}
+
+.finance-assumptions[open] ul,
+.finance-panel > p {
+  margin-block: 0.35rem 0.8rem;
+}

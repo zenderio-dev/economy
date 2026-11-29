@@ -62,7 +62,7 @@ function businessCandidates(answers) {
       [funding === 'partners', 'Если инвесторам достаточно долей, подойдёт ООО.'],
     ], [
       [Number(answers.owners) > 50, 'Лимит ООО — 50 участников.'],
-      [shares, 'ООО не выпускает акции.'],
+      [shares, 'ООО не выпускает акции. Если инвесторам нужны акции, рассматривается АО.'],
       llcCapital.blocked,
     ], [unknownFunding, llcCapital.pending]),
     candidate(publicOffering ? 'pao' : 'jsc', [

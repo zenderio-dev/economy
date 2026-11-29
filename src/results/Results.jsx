@@ -43,6 +43,7 @@ function Recommendation({ best, needsClarification, preliminary }) {
         <p className="result-lead">
           {needsClarification ? 'В сравнении ниже указано, какие сведения нужны для рекомендации.' : 'В сравнении ниже указаны причины, по которым формы не подходят.'}
         </p>
+        <p><a href="#project-questionnaire">Вернуться к ответам</a></p>
       </>
     );
   }
