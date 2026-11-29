@@ -1,10 +1,12 @@
-import { isEligible } from './selection.mjs';
+import { isEligible } from './candidate.mjs';
 
 // All values are illustrative assumptions for a monthly sales plan.
 const activities = {
   service: { name: 'студия услуг', price: 2500, units: 45, variable: 450, fixed: 42000 },
   trade: { name: 'магазин товаров', price: 1800, units: 120, variable: 1050, fixed: 54000 },
   production: { name: 'мастерская', price: 1500, units: 80, variable: 550, fixed: 45000 },
+  farming: { name: 'сельскохозяйственный проект', price: 1500, units: 80, variable: 550, fixed: 45000 },
+  general: { name: 'условный проект', price: 1800, units: 120, variable: 1050, fixed: 54000 },
   special: { name: 'условный проект', price: 2000, units: 60, variable: 700, fixed: 48000 },
 };
 
@@ -17,14 +19,10 @@ const scales = {
 const formProfiles = [
   { key: 'ip', name: 'ИП', admin: 1500, contributions: 5000 },
   { key: 'llc', name: 'ООО', admin: 5000, contributions: 0 },
-  { key: 'jsc', name: 'АО', admin: 15000, contributions: 0 },
+  { key: 'jsc', name: 'Непубличное АО', admin: 15000, contributions: 0 },
 ];
 
-const managementCosts = {
-  0: { ip: 0, llc: 0, jsc: 0 },
-  1: { ip: 25000, llc: 25000, jsc: 35000 },
-  2: { ip: 0, llc: 40000, jsc: 60000 },
-};
+const demandIndex = { lower: 0, plan: 1, higher: 2 };
 
 export function calculate(plan, profile) {
   const fixedCosts = plan.fixed + profile.admin + profile.contributions;
@@ -69,7 +67,7 @@ export function buildExample(answers) {
   };
   const profiles = formProfiles.map(profile => ({
     ...profile,
-    admin: profile.admin * scale.expenses + managementCosts[answers.control][profile.key],
+    admin: profile.admin * scale.expenses,
     setup: 0,
     rate: 6,
     base: 'revenue',
@@ -77,16 +75,18 @@ export function buildExample(answers) {
   return { activity, scale, plan, profiles };
 }
 
-export function compareFinances(answers, ranking) {
+export function compareFinances(answers, ranking, demand = 'plan', { includePreliminary = false } = {}) {
   const { activity, scale, plan, profiles } = buildExample(answers);
-  const eligibleKeys = new Set(ranking.filter(isEligible).map(row => row.key));
-  const showsPublicJointStock = eligibleKeys.has('pao');
+  const candidates = new Map(ranking.filter(row => includePreliminary ? !row.excluded.length : isEligible(row)).map(row => [row.key, row]));
+  const showsPublicJointStock = candidates.has('pao');
   const rows = profiles.flatMap(profile => {
     const isPublicJointStock = profile.key === 'jsc' && showsPublicJointStock;
     const key = isPublicJointStock ? 'pao' : profile.key;
-    if (!eligibleKeys.has(key)) return [];
+    const candidate = candidates.get(key);
+    if (!candidate) return [];
     const name = isPublicJointStock ? 'ПАО' : profile.name;
-    return [{ ...calculate(plan, profile), profile, name }];
+    const baseline = calculate(plan, profile);
+    return [{ ...baseline, ...baseline.scenarios[demandIndex[demand]], profile, name, preliminary: !isEligible(candidate) }];
   });
-  return { activity, scale, plan, rows };
+  return { activity, scale, plan: { ...plan, units: rows[0]?.volume ?? plan.units }, rows };
 }

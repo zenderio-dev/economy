@@ -1,37 +1,42 @@
 import { useState } from 'react';
 import { Form } from 'react-aria-components';
-import { specialProfiles } from '../domain/special.mjs';
 import { Button } from '../ui/Button.jsx';
-import { initialAnswers, sectionsByPurpose } from './fields.js';
-import { PurposeChoices } from './PurposeChoices.jsx';
+import { questionSections, selectPurpose, toSelectionAnswers } from './fields.js';
 import { QuestionSection } from './QuestionSection.jsx';
-import { SpecialQuestions } from './SpecialQuestions.jsx';
 import './questionnaire.css';
 
 export function Questionnaire({ onChange, onSubmit }) {
-  const [answers, setAnswers] = useState(initialAnswers);
-  const { purpose, specialType } = answers;
-  const specialProfile = purpose === 'specialGoal' && specialProfiles[specialType];
+  const [answers, setAnswers] = useState({});
+  const [needsClarification, setNeedsClarification] = useState(false);
+  const purpose = selectPurpose(answers);
 
   function updateAnswer(name, value) {
     setAnswers(current => ({ ...current, [name]: value }));
+    setNeedsClarification(false);
     onChange();
   }
 
   function submit(event) {
     event.preventDefault();
-    onSubmit(Object.fromEntries(new FormData(event.currentTarget)));
+    if (!purpose) {
+      setNeedsClarification(true);
+      return;
+    }
+    const formData = new FormData(event.currentTarget);
+    const submission = { ...Object.fromEntries(formData), features: formData.getAll('features') };
+    onSubmit(toSelectionAnswers(submission, purpose));
   }
 
   return (
     <Form className="panel questionnaire" onSubmit={submit}>
-      <h2 className="panel-heading">Ваш проект</h2>
-      <PurposeChoices value={purpose} onChange={updateAnswer} />
-      {sectionsByPurpose[purpose].map(section => (
+      <div className="intro"><h1 id="picker-heading" tabIndex={-1}>Как оформить ваш проект?</h1></div>
+      {questionSections.map(section => (
         <QuestionSection key={section.title} {...section} answers={answers} onChange={updateAnswer} />
       ))}
-      {specialProfile && <SpecialQuestions key={specialType} profile={specialProfile} onChange={onChange} />}
       <div className="form-actions">
+        {needsClarification && (
+          <p className="project-note" role="status">Уточните, смогут ли учредители распределять прибыль. От этого зависит, какие формы сравнивать.</p>
+        )}
         <Button type="submit">Получить рекомендацию</Button>
       </div>
     </Form>

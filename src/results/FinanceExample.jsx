@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { compareFinances } from '../domain/economics.mjs';
+import { RadioField } from '../ui/RadioField.jsx';
 
-const commercialGoals = new Set(['business', 'agriculture', 'team']);
 const number = new Intl.NumberFormat('ru-RU');
 const currency = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -30,41 +31,55 @@ function describeComparison(rows) {
 }
 
 export function FinanceExample({ answers, ranking }) {
-  if (!commercialGoals.has(answers.purpose)) return null;
+  const [demand, setDemand] = useState('plan');
+  if (answers.purpose !== 'business') return null;
 
-  const { activity, scale, plan, rows } = compareFinances(answers, ranking);
+  const { activity, scale, plan, rows } = compareFinances(answers, ranking, demand, { includePreliminary: true });
   if (!rows.length) return null;
 
   return (
-    <section className="panel finance-panel" aria-labelledby="finance-title">
-      <h2 id="finance-title">Финансовый пример за месяц</h2>
-      <p>
-        Проект: {activity}, масштаб: {scale.name}. Продажи: {number.format(plan.units)} по {currency.format(plan.price)}.
-        {' '}Расходы на единицу: {currency.format(plan.variable)}. Постоянные расходы: {currency.format(plan.fixed)}.
-      </p>
-      <div className="table-wrap" role="region" aria-label="Финансовые показатели за месяц" tabIndex={0}>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Показатель</th>
-              {rows.map(row => <th key={row.name} scope="col">{row.name}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {metrics.map(([label, read], index) => (
-              <tr key={label} className={index === metrics.length - 1 ? 'finance-total' : undefined}>
-                <th scope="row">{label}</th>
-                {rows.map(row => <td key={row.name}>{currency.format(read(row, plan))}</td>)}
+    <details className="panel finance-panel">
+      <summary>Финансовый пример за месяц</summary>
+      <div className="finance-content">
+        <RadioField
+          name="demand"
+          label="Изменить объём продаж"
+          options={[["lower", "−20%"], ["plan", "По плану"], ["higher", "+20%"]]}
+          value={demand}
+          onChange={(_, next) => setDemand(next)}
+        />
+        <p>
+          Проект: {activity}, масштаб: {scale.name}. Продажи: {number.format(plan.units)} по {currency.format(plan.price)}.
+          {' '}Расходы на единицу: {currency.format(plan.variable)}. Постоянные расходы: {currency.format(plan.fixed)}.
+        </p>
+        <div className="table-wrap" role="region" aria-label="Финансовые показатели за месяц" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Показатель</th>
+                {rows.map(row => <th key={row.name} scope="col">{row.name}{' '}{row.preliminary && <small className="finance-status">Предварительно</small>}</th>)}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {metrics.map(([label, read], index) => (
+                <tr key={label} className={index === metrics.length - 1 ? 'finance-total' : undefined}>
+                  <th scope="row">{label}</th>
+                  {rows.map(row => <td key={row.name}>{currency.format(read(row, plan))}</td>)}
+                </tr>
+              ))}
+              <tr>
+                <th scope="row">Продаж до безубыточности</th>
+                {rows.map(row => <td key={row.name}>{row.breakEven === null ? 'Не достигается' : number.format(row.breakEven)}</td>)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p aria-live="polite">{describeComparison(rows)}</p>
+        <p className="finance-caption">
+          Для сравнения ИП, ООО и АО используются одинаковые продажи и условный налог 6% от выручки.
+          Взносы и расходы на управление взяты для примера. Расчёт показывает возможные расходы при заданных условиях.
+        </p>
       </div>
-      <p>{describeComparison(rows)}</p>
-      <p className="finance-caption">
-        Для сравнения ИП, ООО и АО используются одинаковые продажи и условный налог 6% от выручки.
-        Взносы и расходы на управление взяты для примера. Рейтинг формы рассчитывается отдельно по ответам анкеты.
-      </p>
-    </section>
+    </details>
   );
 }

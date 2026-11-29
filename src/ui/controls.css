@@ -2,13 +2,14 @@
 .field-control {
   display: grid;
   align-content: start;
-  gap: 0.5rem;
+  gap: 0.3rem;
   min-width: 0;
 }
 
 .field-label {
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.35;
+  font-size: 1rem;
 }
 
 .field-hint {
@@ -27,12 +28,12 @@
 .number-input {
   width: 100%;
   min-width: 0;
-  min-height: 3rem;
+  min-height: 2.75rem;
   align-self: start;
-  padding: 0.65rem 0.8rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid var(--control-border);
-  border-radius: 0.5rem;
-  background: var(--surface);
+  border-radius: var(--control-radius);
+  background: var(--control-surface);
   color: var(--text);
   font-size: 1rem;
   line-height: 1.35;
@@ -122,7 +123,7 @@
 .select-option[data-selected] {
   background: var(--tint);
   color: var(--brand-dark);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .select-option[data-hovered],
@@ -151,6 +152,77 @@
   font-variant-numeric: tabular-nums;
 }
 
+.number-box {
+  position: relative;
+  width: min(100%, 12rem);
+}
+
+.number-box:has(.number-unit) .number-input {
+  padding-inline-end: 2.5rem;
+}
+
+.number-unit {
+  position: absolute;
+  inset-inline-end: 0.8rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.radio-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.6rem;
+}
+
+.radio-option,
+.checkbox-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.25rem 0.35rem;
+  border-radius: var(--control-radius);
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+:is(.radio-option, .checkbox-option):is([data-hovered], [data-selected]) {
+  color: var(--brand-dark);
+  background: var(--tint);
+}
+
+:is(.radio-option, .checkbox-option)[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.radio-mark,
+.checkbox-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.radio-option[data-selected] .radio-mark {
+  border-color: var(--brand);
+}
+
+.radio-option[data-selected] .radio-mark::after {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--brand);
+  content: '';
+}
+
 .number-input::-webkit-inner-spin-button,
 .number-input::-webkit-outer-spin-button {
   appearance: none;
@@ -170,4 +242,31 @@
   color: var(--danger);
   font-size: 0.875rem;
   line-height: 1.35;
+}
+
+.field-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.checkbox-option .checkbox-mark {
+  border-radius: 0.22rem;
+}
+
+.checkbox-option[data-selected] .checkbox-mark {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: white;
+}
+
+.checkbox-option[data-selected] .checkbox-mark::after {
+  width: 0.33rem;
+  height: 0.59rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.04rem) rotate(45deg);
+  content: '';
 }

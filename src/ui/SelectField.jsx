@@ -5,7 +5,7 @@ import './controls.css';
 
 const placeholder = 'Выберите вариант';
 
-export function SelectField({ name, label, options, help, wide, value, onChange }) {
+export function SelectField({ name, label, options, help, labelPrefix, labelAside, wide, value, onChange }) {
   return (
     <Select
       className={wide ? 'field field-wide' : 'field'}
@@ -16,7 +16,10 @@ export function SelectField({ name, label, options, help, wide, value, onChange 
       isRequired
       validationBehavior="native"
     >
-      <Label className="field-label">{label}</Label>
+      <div className="field-heading">
+        <Label className="field-label">{labelPrefix}{label}</Label>
+        {labelAside}
+      </div>
       <div className="field-control">
         <Button className="select-trigger" type="button">
           <SelectValue className="select-value">{({ selectedText }) => selectedText || placeholder}</SelectValue>

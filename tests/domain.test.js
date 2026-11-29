@@ -1,76 +1,38 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { isEligible, rank as rankForms } from '../src/domain/selection.mjs';
-import { assessSpecial, specialProfiles } from '../src/domain/special.mjs';
 import { calculate, buildExample, compareFinances } from '../src/domain/economics.mjs';
 import { guidance } from '../src/domain/guidance.mjs';
 
 const base = {
-  owners: '5', risk: 'yes', personalWork: 'yes', voting: 'equal', activity: 'production',
-  scale: 'small', control: '0', admin: '0', capitalAmount: '10000', market: 'private',
-  growth: '0', transfer: '0', funding: 'none', farmingActivity: 'yes', cooperativeWorkFit: 'yes',
+  owners: '5', risk: 'yes', voting: 'equal', activity: 'production',
+  scale: 'small', capitalAmount: '10000',
+  funding: 'none', workingMembers: '4',
 };
 
 const rank = changes => rankForms({ ...base, ...changes });
 
-test('проходит все профили особого статуса', () => {
-  for (const [key, profile] of Object.entries(specialProfiles)) {
-    const yes = Object.fromEntries(profile.checks.map(check => [`special_${check.id}`, 'yes']));
-    if (profile.count) yes.special_count = String(profile.count[0]);
-
-    assert.equal(assessSpecial(key, yes).status, 'preliminary', key);
-    assert.equal(assessSpecial(key, {}).status, 'pending', key);
-
-    for (const check of profile.checks) {
-      const field = `special_${check.id}`;
-      assert.equal(assessSpecial(key, { ...yes, [field]: 'no' }).status, 'blocked', field);
-      assert.equal(assessSpecial(key, { ...yes, [field]: 'unknown' }).status, 'pending', field);
-    }
-
-    if (profile.count) {
-      assert.equal(assessSpecial(key, { ...yes, special_count: '1' }).status, 'blocked', key);
-    }
-    const [result] = rank({ purpose: 'specialGoal', specialType: key, ...yes });
-    assert.equal(result.assessment.status, 'preliminary', key);
-    assert.ok(result.assessment.steps.length >= 3, key);
-    assert.ok(result.assessment.source[1].startsWith('https://'), key);
-  }
-});
-
 test('подбирает форму в основных ветках', () => {
   assert.equal(rank({ purpose: 'business', owners: '1', activity: 'trade' })[0].key, 'ip');
-  assert.equal(rank({ purpose: 'team' })[0].key, 'coop');
-  assert.equal(rank({ purpose: 'agriculture' })[0].key, 'farm');
+  assert.equal(rank({ purpose: 'business' })[0].key, 'coop');
+  assert.equal(rank({ purpose: 'business', activity: 'farming', workingMembers: '5' })[0].key, 'farm');
   assert.equal(rank({ purpose: 'social', socialGoal: 'services', membership: 'no', fundingSource: 'services' })[0].key, 'ano');
   assert.equal(rank({ purpose: 'social', socialGoal: 'charity', membership: 'no', fundingSource: 'donations' })[0].key, 'fund');
   assert.equal(rank({ purpose: 'propertyGoal', sharedGoal: 'property', membership: 'yes', propertyRights: 'yes' })[0].key, 'property');
 });
 
-test.each([
-  ['full', 'otherMembership'],
-  ['limited', 'contributorLimit'],
-  ['laworg', 'sameChamber'],
-])('требует подтвердить новое обязательное условие для %s', (key, condition) => {
-  const profile = specialProfiles[key];
-  const answers = Object.fromEntries(profile.checks.map(check => [`special_${check.id}`, 'yes']));
-  if (profile.count) answers.special_count = String(profile.count[0]);
-
-  assert.equal(assessSpecial(key, { ...answers, [`special_${condition}`]: 'no' }).status, 'blocked');
-  assert.equal(assessSpecial(key, { ...answers, [`special_${condition}`]: 'unknown' }).status, 'pending');
-});
-
 test('применяет ограничения до оценки и финансового сравнения', () => {
-  const answers = { ...base, purpose: 'business', market: 'public', funding: 'shares', capitalAmount: '100000', publicBoard: 'yes' };
+  const answers = { ...base, purpose: 'business', funding: 'public', capitalAmount: '100000', publicBoard: 'yes' };
   const ranking = rankForms(answers);
   assert.equal(ranking[0].key, 'pao');
   assert.ok(ranking.find(row => row.key === 'llc').excluded.length);
   assert.ok(ranking.find(row => row.key === 'ip').excluded.length);
   assert.deepEqual(compareFinances(answers, ranking).rows.map(row => row.name), ['ПАО']);
-  assert.ok(rank({ purpose: 'business', market: 'public' }).every(row => row.excluded.length));
+  assert.ok(rank({ purpose: 'business', funding: 'public' }).every(row => row.excluded.length));
 });
 
 test('отличает препятствие ПАО от неподтверждённого состава органа управления', () => {
-  const answers = { ...base, purpose: 'business', market: 'public', capitalAmount: '100000' };
+  const answers = { ...base, purpose: 'business', funding: 'public', capitalAmount: '100000' };
   const unknown = { ...answers, publicBoard: 'unknown' };
   const ranking = rankForms(unknown);
   assert.equal(ranking[0].key, 'pao');
@@ -81,15 +43,44 @@ test('отличает препятствие ПАО от неподтвержд
   assert.match(blocked.excluded[0], /пяти/);
 });
 
+test('не подменяет неопределённый план инвестиций выбранной формой', () => {
+  for (const activity of ['production', 'farming']) {
+    const rows = rank({ purpose: 'business', activity, funding: 'unknown' });
+    assert.ok(rows.every(row => !isEligible(row)));
+    assert.match(rows[0].pending.join(' '), /инвесторам права совладельцев или акции/);
+  }
+});
+
 test('финансовая модель воспроизводит контрольный расчёт', () => {
   const { plan, profiles } = buildExample(base);
   assert.equal(calculate(plan, profiles[0]).net, 17_300);
 });
 
+test('при изменении спроса пересчитывает продажи и расходы, сохраняя порог безубыточности', () => {
+  const answers = { ...base, purpose: 'business', activity: 'trade', owners: '1' };
+  const options = rankForms(answers);
+  const planned = compareFinances(answers, options);
+  const lower = compareFinances(answers, options, 'lower');
+  assert.equal(planned.rows[0].net, 16_540);
+  assert.equal(lower.plan.units, 96);
+  assert.equal(lower.rows[0].revenue, 172_800);
+  assert.equal(lower.rows[0].net, 1_132);
+  assert.equal(lower.rows[0].breakEven, 95);
+});
+
+test('не считает пустой капитал нулевым и отделяет масштаб примера от условий выбора', () => {
+  const empty = rank({ purpose: 'business', owners: '1', capitalAmount: '' });
+  assert.equal(empty.find(isEligible)?.key, 'ip');
+  assert.match(empty.find(row => row.key === 'llc').pending[0], /капитал/);
+  const zero = rank({ purpose: 'business', owners: '2', capitalAmount: '0' });
+  assert.ok(zero.every(row => row.excluded.length));
+  assert.deepEqual(rank({ purpose: 'business' }), rank({ purpose: 'business', activity: 'service', scale: 'large' }));
+});
+
 test('исключает КФХ и производственный кооператив, когда нужны акции', () => {
-  for (const [purpose, key] of [['agriculture', 'farm'], ['team', 'coop']]) {
-    const rows = rank({ purpose, funding: 'shares' });
-    assert.equal(rows[0].key, 'jsc');
+  const rows = rank({ purpose: 'business', activity: 'farming', funding: 'shares' });
+  assert.equal(rows[0].key, 'jsc');
+  for (const key of ['farm', 'coop']) {
     assert.ok(rows.find(row => row.key === key).excluded.some(reason => /акци/i.test(reason)));
   }
 });
@@ -111,24 +102,33 @@ test('учитывает число участников и подтвержде
   assert.match(unknown.pending[0], /права/);
 
   const consumer = { purpose: 'propertyGoal', sharedGoal: 'needs', membership: 'yes' };
-  assert.ok(rank({ ...consumer, owners: '1', consumerFoundersFit: 'yes' }).every(row => !isEligible(row)));
+  assert.ok(rank({ ...consumer, owners: '1' }).every(row => !isEligible(row)));
   assert.ok(rank({ ...consumer, owners: '5' })[0].pending.length);
-  assert.equal(rank({ ...consumer, owners: '5', consumerFoundersFit: 'yes' }).find(isEligible)?.key, 'consumer');
+  const society = { ...consumer, consumerType: 'society' };
+  assert.ok(rank({ ...society, owners: '5', consumerIndividuals: '2' }).find(row => row.key === 'consumer').pending.length);
+  assert.ok(rank({ ...society, owners: '5', consumerIndividuals: '2', consumerOrganizations: '2' }).find(row => row.key === 'consumer').pending.length);
+  assert.equal(rank({ ...society, owners: '5', consumerIndividuals: '5', consumerOrganizations: '0' }).find(isEligible)?.key, 'consumer');
+  assert.equal(rank({ ...society, owners: '3', consumerIndividuals: '0', consumerOrganizations: '3' }).find(isEligible)?.key, 'consumer');
+  assert.ok(rank({ ...society, owners: '4', consumerIndividuals: '3', consumerOrganizations: '1' }).every(row => !isEligible(row)));
 });
 
 test('не рекомендует кооператив с голосованием по паям и КФХ без сельхоздеятельности', () => {
-  const cooperative = { purpose: 'team', capitalAmount: '0', voting: 'capital' };
+  const cooperative = { purpose: 'business', capitalAmount: '0', voting: 'capital' };
   const rows = rank(cooperative);
   assert.ok(rows.every(row => !isEligible(row)));
   assert.match(rows.find(row => row.key === 'coop').excluded[0], /один голос/);
-  const uncertainCoop = rank({ ...cooperative, voting: 'equal', cooperativeWorkFit: 'unknown' })[0];
+  const uncertainCoop = rank({ ...cooperative, voting: 'equal', workingMembers: '' })[0];
   assert.equal(uncertainCoop.key, 'coop');
   assert.match(uncertainCoop.pending[0], /лично работающих/);
+  assert.ok(rank({ ...cooperative, voting: 'equal', workingMembers: '3' }).every(row => !isEligible(row)));
+  assert.equal(rank({ ...cooperative, voting: 'equal', workingMembers: '4' }).find(isEligible)?.key, 'coop');
 
-  const agriculture = { purpose: 'agriculture', activity: 'trade' };
-  assert.ok(rank({ ...agriculture, farmingActivity: 'no' }).find(row => row.key === 'farm').excluded.length);
-  assert.ok(rank({ ...agriculture, farmingActivity: 'unknown' }).find(row => row.key === 'farm').pending.length);
-  assert.equal(rank({ ...agriculture, farmingActivity: 'yes' }).find(isEligible)?.key, 'farm');
+  const commerce = { purpose: 'business', activity: 'trade', owners: '2' };
+  assert.deepEqual(rank(commerce).map(row => row.key).sort(), ['ip', 'jsc', 'llc']);
+  const agriculture = { ...commerce, activity: 'farming' };
+  assert.ok(rank({ ...agriculture, workingMembers: '1' }).find(row => row.key === 'farm').excluded.length);
+  assert.ok(rank({ ...agriculture, workingMembers: '' }).find(row => row.key === 'farm').pending.length);
+  assert.equal(rank({ ...agriculture, workingMembers: '2' }).find(isEligible)?.key, 'farm');
 });
 
 test('карточки обычных форм содержат следующие шаги и источник', () => {
@@ -171,4 +171,11 @@ test('допускает к сравнению только НКО с подхо
       }
     }
   }
+});
+
+test('различает участие инвесторов, непубличные и публичные акции', () => {
+  const answers = { purpose: 'business', owners: '2' };
+  assert.deepEqual(rank({ ...answers, funding: 'partners' }).filter(isEligible).map(row => row.key), ['llc', 'jsc']);
+  assert.deepEqual(rank({ ...answers, funding: 'shares' }).filter(isEligible).map(row => row.key), ['jsc']);
+  assert.deepEqual(rank({ ...answers, funding: 'public', capitalAmount: '100000', publicBoard: 'yes' }).filter(isEligible).map(row => row.key), ['pao']);
 });
