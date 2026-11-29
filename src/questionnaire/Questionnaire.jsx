@@ -7,7 +7,7 @@ import './questionnaire.css';
 
 export function Questionnaire({ onChange, onSubmit }) {
   const [answers, setAnswers] = useState({});
-  const [needsClarification, setNeedsClarification] = useState(false);
+  const [notice, setNotice] = useState('');
   const purpose = selectPurpose(answers);
   let questionNumber = 0;
   const visibleSections = questionSections.map(section => ({
@@ -19,14 +19,19 @@ export function Questionnaire({ onChange, onSubmit }) {
 
   function updateAnswer(name, value) {
     setAnswers(current => ({ ...current, [name]: value }));
-    setNeedsClarification(false);
+    setNotice('');
     onChange();
   }
 
   function submit(event) {
     event.preventDefault();
-    if (!purpose) {
-      setNeedsClarification(true);
+    const offersOwnership = ['partners', 'shares', 'public'].includes(answers.funding);
+    if (answers.profitDistribution === 'no' && offersOwnership) {
+      setNotice('Вы указали, что прибыль останется в проекте, и планируете сделать инвесторов совладельцами. Уточните, нужен ли коммерческий проект с совладением или финансирование без передачи части бизнеса.');
+      return;
+    }
+    if (!purpose || (answers.profitDistribution === 'unknown' && offersOwnership)) {
+      setNotice('Уточните, смогут ли учредители распределять прибыль. От этого зависит, какие формы сравнивать.');
       return;
     }
     const formData = new FormData(event.currentTarget);
@@ -41,9 +46,7 @@ export function Questionnaire({ onChange, onSubmit }) {
         <QuestionSection key={section.title} {...section} answers={answers} onChange={updateAnswer} />
       ))}
       <div className="form-actions">
-        {needsClarification && (
-          <p className="project-note" role="status">Уточните, смогут ли учредители распределять прибыль. От этого зависит, какие формы сравнивать.</p>
-        )}
+        {notice && <p className="project-note" role="status">{notice}</p>}
         <Button type="submit">Получить рекомендацию</Button>
       </div>
     </Form>

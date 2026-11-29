@@ -13,10 +13,11 @@ function alternativeAnswers(answers) {
       ['withoutOwners', 'Финансирование без новых совладельцев', { funding: 'none' }],
       ['withOwners', 'Инвесторы входят в число владельцев', { funding: 'partners' }],
       ['shares', 'Инвесторам нужны акции', { funding: 'shares' }],
+      ['public', 'Хотим разместить акции публично', { funding: 'public' }],
     );
   }
   if (answers.funding === 'none' && Number(answers.owners) === 1) {
-    options.push(['owners', 'Появится второй владелец', { owners: '2' }]);
+    options.push(['owners', 'Появится второй владелец', { owners: '2', workingMembers: undefined }]);
     if (answers.risk === 'yes') {
       options.push(['risk', 'Захотим ограничить личный риск', { risk: 'no' }]);
     }

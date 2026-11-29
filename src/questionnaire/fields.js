@@ -1,4 +1,4 @@
-import { canConsiderCooperative, canConsiderFarm, hasEnoughWorkingMembers } from '../domain/selection.mjs';
+import { canConsiderCooperative, canConsiderFarm, hasEnoughWorkingMembers, needsCapitalAnswer } from '../domain/selection.mjs';
 
 function hasSharedFeatures(features = []) {
   return features.includes('property') || features.includes('needs');
@@ -24,6 +24,12 @@ function votingPreference(membership) {
   if (membership === 'no') return 'noMembers';
   return undefined;
 }
+
+const confirmationOptions = [['yes', 'Да'], ['no', 'Нет'], ['unknown', 'Пока не знаю']];
+const isSocial = answers => selectPurpose(answers) === 'social';
+const isPublicAssociation = answers => isSocial(answers) && answers.socialGoal === 'movement';
+const needsConsumerDetails = answers => selectPurpose(answers) === 'propertyGoal' &&
+  answers.features.includes('needs') && Number(answers.owners) > 1 && ['yes', 'equal'].includes(answers.membership);
 
 const questions = [
   {
@@ -114,17 +120,84 @@ const questions = [
   },
 ];
 
+const conditionFields = [
+  {
+    name: 'capitalAmount',
+    label: 'Сколько готовы внести в уставный капитал?',
+    help: 'Если сумма пока неизвестна, оставьте поле пустым.',
+    type: 'number',
+    min: 0,
+    step: 1,
+    unit: '₽',
+    required: false,
+    when: answers => selectPurpose(answers) === 'business' && needsCapitalAnswer(answers),
+  },
+  {
+    name: 'publicBoard',
+    label: 'Сможете сформировать орган управления ПАО из пяти или более человек?',
+    type: 'radio',
+    options: confirmationOptions,
+    required: false,
+    when: answers => selectPurpose(answers) === 'business' && answers.funding === 'public',
+  },
+  {
+    name: 'socialGoal',
+    label: 'Какую задачу будет решать организация?',
+    options: [
+      ['services', 'Сами проводим занятия, программы или оказываем услуги'],
+      ['charity', 'Формируем фонд средств для общественно полезных целей'],
+      ['interests', 'Представляем общие интересы членов'],
+      ['movement', 'Объединяем людей для общественных инициатив'],
+      ['ownerServices', 'Один собственник создаёт и финансирует организацию для оказания услуг'],
+    ],
+    required: false,
+    when: isSocial,
+  },
+  {
+    name: 'founderType',
+    label: 'Кто учреждает общественное объединение?',
+    options: [['citizens', 'Только граждане'], ['legal', 'Только организации'], ['mixed', 'Граждане и организации']],
+    required: false,
+    when: isPublicAssociation,
+  },
+  {
+    name: 'publicFoundersFit',
+    label: 'Среди учредителей есть минимум три гражданина, а все организации — общественные объединения?',
+    type: 'radio',
+    options: confirmationOptions,
+    required: false,
+    when: answers => isPublicAssociation(answers) && answers.founderType === 'mixed' && Number(answers.owners) >= 4,
+  },
+  {
+    name: 'consumerType',
+    label: 'Какой вид кооператива рассматриваете?',
+    options: [['society', 'Потребительское общество для совместных закупок'], ['other', 'Другой вид кооператива'], ['unknown', 'Пока не решили']],
+    required: false,
+    when: needsConsumerDetails,
+  },
+  ...[
+    ['consumerIndividuals', 'Сколько учредителей — граждане от 16 лет?'],
+    ['consumerOrganizations', 'Сколько учредителей — юридические лица?'],
+  ].map(([name, label]) => ({
+    name, label, type: 'number', min: 0, max: ({ owners }) => Number(owners), step: 1, required: false,
+    when: answers => needsConsumerDetails(answers) && answers.consumerType === 'society',
+  })),
+];
+
 export const questionSections = [
   { title: 'О проекте', fields: questions.slice(0, 4) },
   { title: 'Инвестиции и ответственность', fields: questions.slice(4, 6) },
-  { title: 'Уточнения по проекту', fields: questions.slice(6) },
+  { title: 'Уточнения по проекту', fields: [...questions.slice(6), ...conditionFields] },
 ];
 
-export function toSelectionAnswers({ features, membership, ...answers }, purpose) {
+export function toSelectionAnswers({ features, membership, socialGoal, ...answers }, purpose) {
+  const privateInstitution = socialGoal === 'ownerServices';
   return {
     ...answers,
     purpose,
     activity: selectedActivity(features),
+    socialGoal: privateInstitution ? 'services' : socialGoal,
+    fundingSource: privateInstitution ? 'owner' : answers.fundingSource,
     sharedFeatures: features.filter(feature => feature === 'property' || feature === 'needs'),
     membership: membership === 'equal' ? 'yes' : membership,
     propertyRights: features.includes('property') ? 'yes' : undefined,

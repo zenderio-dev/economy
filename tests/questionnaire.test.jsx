@@ -95,8 +95,12 @@ test('отличает ООО, непубличное АО и ПАО в резу
   await choose(user, risk, 'Нужно ограничить риск');
   submit();
   expect(screen.getByRole('heading', { name: /^Предварительный вариант: ООО/ })).toBeTruthy();
-  expect(screen.queryByRole('spinbutton', { name: /уставный капитал/ })).toBeNull();
+  const capital = 'Сколько готовы внести в уставный капитал?';
+  answerNumber(capital, '10000');
+  submit();
+  expect(screen.getByRole('heading', { name: /^Рекомендация: ООО/ })).toBeTruthy();
 
+  answerNumber(capital, '');
   await choose(user, funding, 'Выпустим акции для определённого круга инвесторов');
   submit();
   expect(screen.getByRole('heading', { name: /^Предварительный вариант: Непубличное АО/ })).toBeTruthy();
@@ -109,6 +113,16 @@ test('отличает ООО, непубличное АО и ПАО в резу
   const finance = screen.getByRole('region', { name: 'Финансовые показатели за месяц' });
   const heading = within(finance).getByRole('columnheader', { name: /^ПАО/ });
   expect(heading.textContent).toContain('Предварительно');
+
+  const board = 'Сможете сформировать орган управления ПАО из пяти или более человек?';
+  answerNumber(capital, '100000');
+  await choose(user, board, 'Да');
+  submit();
+  expect(screen.getByRole('heading', { name: /^Рекомендация: Публичное АО/ })).toBeTruthy();
+
+  await choose(user, board, 'Нет');
+  submit();
+  expect(screen.getByRole('heading', { name: 'Среди проверенных форм подходящей формы нет' })).toBeTruthy();
 });
 
 test('добавляет уточнения внизу по данным проекта без ожидания ответа об инвесторах', async () => {
@@ -124,12 +138,12 @@ test('добавляет уточнения внизу по данным про�
   await user.click(feature(noFeatures));
   await choose(user, profitQuestion, business);
   answerNumber('Сколько будет учредителей?', '5');
-  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.']);
+  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.', '9.']);
 
   await choose(user, funding, 'Выпустим акции для определённого круга инвесторов');
-  expect(visibleNumbers()).toHaveLength(6);
+  expect(visibleNumbers()).toHaveLength(7);
   await choose(user, profitQuestion, nonprofit);
-  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.']);
+  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.']);
   expect(trigger(funding)).toBeTruthy();
   expect(screen.getByRole('radiogroup', { name: risk })).toBeTruthy();
 });
@@ -141,6 +155,10 @@ test('использует общие вопросы для КФХ и коопе
   const work = 'Сколько учредителей будут лично работать в проекте?';
   const membership = 'Нужны ли официальные члены организации с правом голоса?';
   expect(screen.queryByRole('spinbutton', { name: work })).toBeNull();
+  submit();
+  expect(screen.getByRole('heading', { name: /^Рекомендация: Крестьянское .*без образования юридического лица/ })).toBeTruthy();
+  const comparison = screen.getByRole('region', { name: 'Чем отличаются возможные формы' });
+  expect(within(comparison).getByRole('columnheader', { name: 'ИП' })).toBeTruthy();
   answerNumber('Сколько будет учредителей?', '2');
   answerNumber(work, '2');
   submit();
@@ -197,6 +215,11 @@ test('деятельность и членство определяют резу
   await user.click(feature(property));
   submit();
   expect(screen.getByRole('heading', { name: /^Предварительный вариант: Потребительский кооператив/ })).toBeTruthy();
+  await choose(user, 'Какой вид кооператива рассматриваете?', 'Потребительское общество для совместных закупок');
+  answerNumber('Сколько учредителей — граждане от 16 лет?', '5');
+  answerNumber('Сколько учредителей — юридические лица?', '0');
+  submit();
+  expect(screen.getByRole('heading', { name: /^Рекомендация: Потребительский кооператив/ })).toBeTruthy();
 });
 
 test('можно отметить несколько особенностей и снять их одним выбором', async () => {
@@ -242,7 +265,7 @@ test('показывает объяснение для каждого вопро
   expect(details.open).toBe(true);
   expect(within(details).getByRole('link', { name: /Закон об АО/ })).toBeTruthy();
   const questions = document.querySelectorAll('summary[id]');
-  expect(questions).toHaveLength(8);
+  expect(questions).toHaveLength(16);
   for (const entry of questions) {
     expect(entry.closest('details').querySelector('p').textContent.length).toBeGreaterThan(0);
   }
@@ -253,7 +276,7 @@ test('переключает карточки форм в справке и пе
   window.history.replaceState(null, '', '/#/help');
   render(<App />);
 
-  expect(screen.getAllByRole('article')).toHaveLength(6);
+  expect(screen.getAllByRole('article')).toHaveLength(7);
   const shared = screen.getByRole('button', { name: 'Закупки и недвижимость' });
   await user.click(shared);
   expect(shared.getAttribute('aria-pressed')).toBe('true');
@@ -264,4 +287,56 @@ test('переключает карточки форм в справке и пе
   const heading = screen.getByRole('heading', { name: 'Как ответы влияют на подбор' });
   await waitFor(() => expect(document.activeElement).toBe(heading));
   expect(shared.getAttribute('aria-pressed')).toBe('true');
+});
+
+
+test.each([
+  ['Сами проводим занятия, программы или оказываем услуги', 'Нет, членство не нужно', '1', 'Автономная некоммерческая организация'],
+  ['Формируем фонд средств для общественно полезных целей', 'Нет, членство не нужно', '1', 'Общественно полезный фонд'],
+  ['Представляем общие интересы членов', 'Да, порядок голосования пока не определили', '2', 'Ассоциация или союз'],
+  ['Один собственник создаёт и финансирует организацию для оказания услуг', 'Нет, членство не нужно', '1', 'Учреждение'],
+  ['Объединяем людей для общественных инициатив', 'Нет, членство не нужно', '3', 'Общественное движение'],
+  ['Объединяем людей для общественных инициатив', 'Да, порядок голосования пока не определили', '3', 'Общественная организация'],
+])('подбирает НКО: %s, %s', async (goal, membership, owners, form) => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(feature(noFeatures));
+  await choose(user, scale, 'Малый');
+  answerNumber('Сколько будет учредителей?', owners);
+  await choose(user, profitQuestion, nonprofit);
+  await choose(user, 'Какую задачу будет решать организация?', goal);
+  await choose(user, 'Нужны ли официальные члены организации с правом голоса?', membership);
+  if (goal === 'Объединяем людей для общественных инициатив') {
+    await choose(user, 'Кто учреждает общественное объединение?', 'Только граждане');
+  }
+  submit();
+  expect(screen.getByRole('heading', { name: `Рекомендация: ${form}` })).toBeTruthy();
+});
+
+test('публичные акции и отдельная задача по недвижимости показываются без падения', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await fillBusiness(user, property);
+  answerNumber('Сколько будет учредителей?', '2');
+  await choose(user, 'Нужны ли официальные члены организации с правом голоса?', 'Да, порядок голосования пока не определили');
+  await choose(user, funding, 'Открыто предложим акции неограниченному кругу инвесторов');
+  submit();
+  expect(screen.getByRole('heading', { name: /^Предварительный вариант: Публичное АО/ })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Товарищество собственников недвижимости' })).toBeTruthy();
+});
+
+test('объясняет конфликт акций и некоммерческой цели и позволяет исправить ответ', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await fillBusiness(user);
+  await choose(user, funding, 'Открыто предложим акции неограниченному кругу инвесторов');
+  await choose(user, profitQuestion, nonprofit);
+  await choose(user, 'Какую задачу будет решать организация?', 'Формируем фонд средств для общественно полезных целей');
+  await choose(user, 'Нужны ли официальные члены организации с правом голоса?', 'Нет, членство не нужно');
+  submit();
+  expect(screen.getByRole('status').textContent).toMatch(/прибыль останется в проекте/);
+  expect(screen.queryByRole('heading', {name: /^Рекомендация:/})).toBeNull();
+  await choose(user, funding, noInvestors);
+  submit();
+  expect(screen.getByRole('heading', {name: 'Рекомендация: Общественно полезный фонд'})).toBeTruthy();
 });

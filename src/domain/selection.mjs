@@ -89,6 +89,20 @@ export function canConsiderCooperative(answers) {
   return Number(answers.owners) >= 5 && !requiresShares(answers);
 }
 
+function soloFarmCandidate({ funding, risk }) {
+  return candidate('soloFarm', [
+    [true, 'Вы планируете самостоятельно вести сельское хозяйство.'],
+    [risk === 'yes', 'Личная имущественная ответственность для вас допустима.'],
+  ], [
+    [funding === 'partners', 'Одиночное хозяйство не оформляет совместное владение с инвестором.'],
+    [requiresShares({ funding }), 'КФХ не выпускает акции.'],
+    [risk === 'no', 'Для этого способа ведения хозяйства сохраняется личная имущественная ответственность.'],
+  ], [
+    [funding === 'unknown', clarifyFunding],
+    [isUnconfirmed(risk), 'Уточните, подходит ли вам личная имущественная ответственность.'],
+  ]);
+}
+
 function farmCandidate(answers) {
   const { risk, funding } = answers;
   const workKnown = hasWorkingMemberCount(answers);
@@ -154,7 +168,9 @@ function candidatesFor(answers) {
     case 'propertyGoal': return sharedCandidates(answers);
     default: {
       const rows = [];
-      if (answers.activity === 'farming') rows.push(farmCandidate(answers));
+      if (answers.activity === 'farming') {
+        rows.push(Number(answers.owners) === 1 ? soloFarmCandidate(answers) : farmCandidate(answers));
+      }
       if (Number(answers.owners) >= 5) rows.push(cooperativeCandidate(answers));
       const shared = answers.sharedFeatures?.length
         ? sharedCandidates(answers).filter(row =>

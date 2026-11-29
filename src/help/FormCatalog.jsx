@@ -3,7 +3,7 @@ import { forms } from '../domain/forms.mjs';
 import { guidance } from '../domain/guidance.mjs';
 
 const groups = [
-  { key: 'business', label: 'Бизнес', forms: ['ip', 'llc', 'jsc', 'pao', 'farm', 'coop'] },
+  { key: 'business', label: 'Бизнес', forms: ['ip', 'llc', 'jsc', 'pao', 'soloFarm', 'farm', 'coop'] },
   { key: 'nonprofit', label: 'Общественные задачи', forms: ['ano', 'fund', 'association', 'publicorg', 'movement', 'institution'] },
   { key: 'shared', label: 'Закупки и недвижимость', forms: ['property', 'consumer'] },
 ];

@@ -12,6 +12,7 @@ const profiles = {
   llc: ['ООО', 'Доли участников', 'Обычно в пределах стоимости доли', minimumCapital('partners')],
   jsc: ['Непубличное АО', 'Акции', 'Обычно в пределах стоимости акций', minimumCapital('shares')],
   pao: ['ПАО', 'Акции с возможностью публичного размещения', 'Обычно в пределах стоимости акций', minimumCapital('public')],
+  soloFarm: ['КФХ без юрлица', 'Фермерское хозяйство одного гражданина', 'Личная имущественная ответственность', 'Уставный капитал не требуется'],
   farm: ['КФХ', 'Общее хозяйство с личным участием', 'Субсидиарная ответственность членов', 'Имущественные вклады членов'],
   coop: ['Производственный кооператив', 'Паи, один голос на члена', 'Субсидиарная ответственность членов', 'Паевые взносы членов'],
 };
@@ -19,7 +20,7 @@ const profiles = {
 const criteria = ['Участие в проекте', 'Риск для владельцев', 'Капитал и вклады'];
 
 export function CommercialComparison({ ranking }) {
-  const alternatives = ranking.filter(row => row.excluded.length === 0).slice(0, 2);
+  const alternatives = ranking.filter(row => row.excluded.length === 0 && Object.hasOwn(profiles, row.key)).slice(0, 2);
   if (alternatives.length < 2) return null;
 
   return (
