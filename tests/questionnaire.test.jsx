@@ -111,7 +111,7 @@ test('отличает ООО, непубличное АО и ПАО в резу
   expect(heading.textContent).toContain('Предварительно');
 });
 
-test('показывает шесть базовых вопросов и добавляет уточнения только внизу', async () => {
+test('добавляет уточнения внизу по данным проекта без ожидания ответа об инвесторах', async () => {
   const user = userEvent.setup();
   render(<App />);
 
@@ -119,14 +119,15 @@ test('показывает шесть базовых вопросов и доб�
   expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.']);
   const profit = screen.getByRole('radiogroup', { name: profitQuestion });
   expect(profit.compareDocumentPosition(trigger(funding)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Финансовый пример', exact: true })).toBeNull();
 
-  await fillBusiness(user);
-  expect(visibleNumbers()).toHaveLength(6);
+  await user.click(feature(noFeatures));
+  await choose(user, profitQuestion, business);
   answerNumber('Сколько будет учредителей?', '5');
-  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.']);
-  answerNumber('Сколько учредителей будут лично работать в проекте?', '4');
   expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.']);
 
+  await choose(user, funding, 'Выпустим акции для определённого круга инвесторов');
+  expect(visibleNumbers()).toHaveLength(6);
   await choose(user, profitQuestion, nonprofit);
   expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.']);
   expect(trigger(funding)).toBeTruthy();

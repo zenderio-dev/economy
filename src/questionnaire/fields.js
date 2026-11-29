@@ -14,18 +14,6 @@ export function selectPurpose({ profitDistribution, features }) {
   return profitDistribution === 'no' ? 'social' : null;
 }
 
-function hasProjectDetails({ features, owners }) {
-  return Boolean(features?.length) && Number(owners) >= 1;
-}
-
-function businessDetails(answers) {
-  return hasProjectDetails(answers) && selectPurpose(answers) === 'business';
-}
-
-function hasFundingAnswer(answers) {
-  return businessDetails(answers) && Boolean(answers.funding);
-}
-
 function needsBusinessAnswers(answers) {
   const purpose = selectPurpose(answers);
   return purpose === null || purpose === 'business';
@@ -69,6 +57,12 @@ const questions = [
     step: 1,
   },
   {
+    name: 'scale',
+    label: 'Какой масштаб проекта планируете на старте?',
+    type: 'radio',
+    options: [['small', 'Малый'], ['medium', 'Средний'], ['large', 'Крупный']],
+  },
+  {
     name: 'funding',
     label: 'Как планируете привлекать инвесторов?',
     wide: true,
@@ -89,12 +83,6 @@ const questions = [
     options: [['yes', 'Да, готовы'], ['no', 'Нужно ограничить риск'], ['unknown', 'Пока не решили']],
   },
   {
-    name: 'scale',
-    label: 'Какой масштаб проекта планируете на старте?',
-    type: 'radio',
-    options: [['small', 'Малый'], ['medium', 'Средний'], ['large', 'Крупный']],
-  },
-  {
     name: 'workingMembers',
     label: 'Сколько учредителей будут лично работать в проекте?',
     type: 'number',
@@ -102,7 +90,7 @@ const questions = [
     max: ({ owners }) => Number(owners),
     step: 1,
     required: false,
-    when: answers => hasFundingAnswer(answers) &&
+    when: answers => selectPurpose(answers) === 'business' &&
       (canConsiderFarm({ ...answers, activity: selectedActivity(answers.features) }) || canConsiderCooperative(answers)),
   },
   {
@@ -116,11 +104,10 @@ const questions = [
       ['no', 'Нет, членство не нужно'],
     ],
     when: answers => {
-      if (!hasProjectDetails(answers)) return false;
       const purpose = selectPurpose(answers);
       if (purpose === 'business') {
-        return hasFundingAnswer(answers) &&
-          (hasSharedFeatures(answers.features) || (canConsiderCooperative(answers) && hasEnoughWorkingMembers(answers)));
+        return hasSharedFeatures(answers.features) || (canConsiderCooperative(answers) &&
+          (!answers.workingMembers || hasEnoughWorkingMembers(answers)));
       }
       return purpose === 'social' || purpose === 'propertyGoal';
     },
@@ -128,9 +115,8 @@ const questions = [
 ];
 
 export const questionSections = [
-  { title: 'О проекте', fields: questions.slice(0, 3) },
-  { title: 'Инвестиции и ответственность', fields: questions.slice(3, 5) },
-  { title: 'Финансовый пример', fields: questions.slice(5, 6) },
+  { title: 'О проекте', fields: questions.slice(0, 4) },
+  { title: 'Инвестиции и ответственность', fields: questions.slice(4, 6) },
   { title: 'Уточнения по проекту', fields: questions.slice(6) },
 ];
 
