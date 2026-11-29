@@ -44,7 +44,7 @@ test('КФХ использует один сельхозплан с альте�
   expect(farm.activity).toBe('производство сельхозпродукции');
   expect(farm.rows.map(row => row.name)).toEqual(['КФХ', 'Производственный кооператив', 'ООО', 'Непубличное АО']);
   expect(farm.rows.map(row => row.revenue)).toEqual([120000, 120000, 120000, 120000]);
-  expect(farm.rows[0].net).toBe(19300); // 120000 - 50000 - 35000 - 3500 - 5000 - 7200
+  expect(farm.rows[0].net).toBe(13800); // 120000 - 50000 - 35000 - 8750 labour - 1750 reserve - 3500 admin - 7200
   const resale = example({ purpose: 'business', activity: 'trade' });
   expect(resale.activity).toBe('магазин товаров');
   expect(resale.rows.some(row => row.key === 'farm')).toBe(false);
@@ -72,7 +72,7 @@ test('ТСН и закупочный кооператив получают ра�
   expect(consumer.rows[0].net).toBe(0);
 });
 
-test('размер, управление и вид деятельности меняют пример без изменения рекомендации деньгами', () => {
+test('размер, управление и вид деятельности меняют сопоставимую смету', () => {
   const small = example({ purpose: 'business' });
   const large = example({ purpose: 'business', scale: 'large' });
   const director = example({ purpose: 'business', control: '1' });
@@ -95,19 +95,19 @@ test('безубыточность проверена с обеих сторон
   const { plan, profiles } = buildExample(base);
   const llc = profiles.find(row => row.key === 'llc');
   const result = calculate(plan, llc);
-  expect(result.breakEven).toBe(59);
-  expect(calculate({ ...plan, units: 58 }, llc).net).toBe(-120);
-  expect(calculate({ ...plan, units: 59 }, llc).net).toBe(740);
+  expect(result.breakEven).toBe(74);
+  expect(calculate({ ...plan, units: 73 }, llc).net).toBe(-720);
+  expect(calculate({ ...plan, units: 74 }, llc).net).toBe(140);
   expect(calculate({ ...plan, variable: plan.price }, llc).breakEven).toBeNull();
   expect(calculate({ ...plan, units: 0 }, llc).margin).toBeNull();
 });
 
-test('масштаб и расходы учёта меняют расчёт и сохраняют результат подбора', () => {
+test('масштаб меняет расчёт, рекомендация имеет максимальный балл среди допустимых форм', () => {
   for (const [activity, key] of [['farming', 'farm'], ['production', 'coop']]) {
     const simple = example({ activity });
     const complex = example({ activity, scale: 'large', control: '2' });
     expect(simple.ranking[0].key).toBe(key);
-    expect(complex.ranking[0].key).toBe(key);
+    expect(complex.ranking[0].score).toBe(Math.max(...complex.ranking.filter(isEligible).map(row => row.score)));
     expect(complex.rows[0].profile.admin).toBeGreaterThan(simple.rows[0].profile.admin);
   }
 });

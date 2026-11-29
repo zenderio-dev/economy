@@ -53,7 +53,7 @@ test('не подменяет неопределённый план инвест
 
 test('финансовая модель воспроизводит контрольный расчёт', () => {
   const { plan, profiles } = buildExample(base);
-  assert.equal(calculate(plan, profiles[0]).net, 17_300);
+  assert.equal(calculate(plan, profiles[0]).net, 8_800); // includes the same labour budget and social reserve for all forms
 });
 
 test('при изменении спроса пересчитывает продажи и расходы, сохраняя порог безубыточности', () => {
@@ -61,11 +61,11 @@ test('при изменении спроса пересчитывает прод
   const options = rankForms(answers);
   const planned = compareFinances(answers, options);
   const lower = compareFinances(answers, options, 'lower');
-  assert.equal(planned.rows[0].net, 16_540);
+  assert.equal(planned.rows[0].net, 5_340);
   assert.equal(lower.plan.units, 96);
   assert.equal(lower.rows[0].revenue, 172_800);
-  assert.equal(lower.rows[0].net, 1_132);
-  assert.equal(lower.rows[0].breakEven, 95);
+  assert.equal(lower.rows[0].net, -10_068);
+  assert.equal(lower.rows[0].breakEven, 112);
 });
 
 test('не считает пустой капитал нулевым и отделяет масштаб примера от условий выбора', () => {
@@ -74,7 +74,8 @@ test('не считает пустой капитал нулевым и отде
   assert.match(empty.find(row => row.key === 'llc').pending[0], /капитал/);
   const zero = rank({ purpose: 'business', owners: '2', capitalAmount: '0' });
   assert.ok(zero.every(row => row.excluded.length));
-  assert.deepEqual(rank({ purpose: 'business' }), rank({ purpose: 'business', activity: 'service', scale: 'large' }));
+  const limits = rows => rows.map(({key, excluded, pending}) => ({key, excluded, pending})).sort((a,b) => a.key.localeCompare(b.key));
+  assert.deepEqual(limits(rank({ purpose: 'business' })), limits(rank({ purpose: 'business', activity: 'service', scale: 'large' })));
 });
 
 test('исключает КФХ и производственный кооператив, когда нужны акции', () => {

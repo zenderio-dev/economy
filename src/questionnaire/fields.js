@@ -10,13 +10,13 @@ function selectedActivity(features = []) {
 
 export function selectPurpose({ profitDistribution, features }) {
   if (profitDistribution === 'yes') return 'business';
-  if (profitDistribution && hasSharedFeatures(features)) return 'propertyGoal';
+  if (profitDistribution === 'no' && hasSharedFeatures(features)) return 'propertyGoal';
   return profitDistribution === 'no' ? 'social' : null;
 }
 
 function needsBusinessAnswers(answers) {
   const purpose = selectPurpose(answers);
-  return purpose === null || purpose === 'business';
+  return !answers.profitDistribution || purpose === 'business';
 }
 
 function votingPreference(membership) {
@@ -51,7 +51,7 @@ const questions = [
     type: 'radio',
     options: [
       ['yes', 'Да, если решат её распределить'],
-      ['no', 'Нет, прибыль пойдёт на работу проекта'],
+      ['no', 'Нет, распределение прибыли между учредителями не предусмотрено'],
       ['unknown', 'Пока не решили'],
     ],
   },
@@ -121,6 +121,17 @@ const questions = [
 ];
 
 const conditionFields = [
+  {
+    name: 'sharedGoal', label: 'Какая общая задача сейчас основная?',
+    options: [['property', 'Содержание общей недвижимости'], ['needs', 'Совместные закупки']],
+    required: false,
+    when: answers => selectPurpose(answers) === 'propertyGoal' && answers.features.includes('property') && answers.features.includes('needs'),
+  },
+  {
+    name: 'fundingSource', label: 'Откуда поступят основные средства организации?',
+    options: [['services', 'Оплата услуг'], ['donations', 'Пожертвования и гранты'], ['fees', 'Членские взносы'], ['owner', 'Средства собственника']],
+    required: false, when: answers => isSocial(answers) && answers.socialGoal !== 'ownerServices',
+  },
   {
     name: 'capitalAmount',
     label: 'Сколько готовы внести в уставный капитал?',
@@ -198,7 +209,8 @@ export function toSelectionAnswers({ features, membership, socialGoal, ...answer
     activity: selectedActivity(features),
     socialGoal: privateInstitution ? 'services' : socialGoal,
     fundingSource: privateInstitution ? 'owner' : answers.fundingSource,
-    sharedFeatures: features.filter(feature => feature === 'property' || feature === 'needs'),
+    sharedFeatures: features.filter(feature => (feature === 'property' || feature === 'needs') &&
+      (purpose !== 'propertyGoal' || !answers.sharedGoal || feature === answers.sharedGoal)),
     membership: membership === 'equal' ? 'yes' : membership,
     propertyRights: features.includes('property') ? 'yes' : undefined,
     voting: votingPreference(membership),

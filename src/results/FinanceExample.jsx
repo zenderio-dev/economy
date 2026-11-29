@@ -13,8 +13,9 @@ const commercialMetrics = [
   ['Выручка', row => cash(row.revenue)],
   ['Переменные расходы', (row, plan) => cash(row.volume * plan.variable)],
   ['Постоянные расходы деятельности', (_, plan) => cash(plan.fixed)],
+  ['Общая условная оплата труда', (_, plan) => cash(plan.labor)],
+  ['Общий резерв на социальные платежи', (_, plan) => cash(plan.payrollReserve)],
   ['Учёт и управление', row => cash(row.profile.admin)],
-  ['Условный резерв на взносы', row => cash(row.profile.contributions)],
   ['Условный налог', row => cash(row.tax)],
   ['Остаток после модельных расходов', row => cash(row.net)],
   ['Продаж до безубыточности', row => row.breakEven === null ? 'Не достигается' : number.format(row.breakEven)],
@@ -90,6 +91,7 @@ function MonthlyExample({ answers, ranking }) {
             Масштаб: {scale.name}. Продажи: {number.format(rows[0].volume)} по {cash(plan.price)}.
           </p>
         )}
+        {!commercial && <p>Масштаб сметы: {scale.name}. Остаток не является доходом учредителей.</p>}
         <FinanceTable example={example} />
         <details className="finance-assumptions">
           <summary>Откуда взялись суммы</summary>

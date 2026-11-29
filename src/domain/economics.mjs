@@ -2,7 +2,7 @@ import { isEligible } from './candidate.mjs';
 import { activities, budgetActivities, financeProfiles, farmingActivities, fundingSources, scales } from './financeProfiles.mjs';
 
 export function calculate(plan, profile) {
-  const fixedCosts = plan.fixed + profile.admin + profile.contributions;
+  const fixedCosts = plan.fixed + (plan.labor ?? 0) + (plan.payrollReserve ?? 0) + profile.admin + profile.contributions;
   const startup = plan.initial + profile.setup + plan.working;
   const taxRate = profile.rate / 100;
   const taxesRevenue = profile.base === 'revenue';
@@ -48,7 +48,9 @@ function commercialExample(answers, keys) {
   const key = farming ? 'production' : answers.activity ?? 'general';
   const base = source[key] ?? source.special;
   const { name: activity, ...numbers } = base;
-  const plan = { ...numbers, units: base.units * scale.volume, fixed: base.fixed * scale.expenses, initial: 0, working: 0, capacity: 0 };
+  const fixed = base.fixed * scale.expenses;
+  const labor = money(fixed * .25);
+  const plan = { ...numbers, units: base.units * scale.volume, fixed, labor, payrollReserve: money(labor * .2), initial: 0, working: 0, capacity: 0 };
   const profiles = keys.map(key => ({
     ...financeProfiles[key], key,
     admin: financeProfiles[key].admin * scale.expenses + managementCost(key, answers.control),
@@ -57,10 +59,11 @@ function commercialExample(answers, keys) {
   }));
   return {
     kind: 'commercial', activity, scale, plan, profiles,
-    explanation: 'Одинаковые продукт, цена и продажи для всех показанных форм. Различаются только условные организационные расходы.',
+    explanation: 'Для всех форм одинаковы продажи, материалы, оплата труда и общий резерв на социальные платежи. Различаются условные расходы на организацию и учёт.',
     caveats: [
       'Все суммы заданы для обучения, а не взяты из рыночной статистики. 6% от выручки — одинаковая условная нагрузка, а не выбранный налоговый режим.',
-      'Оплата труда владельца и лично работающих членов, начисления на зарплаты, НДС, амортизация, кредиты и стартовые вложения отдельно не рассчитаны. Остаток не равен полной экономической прибыли или личному доходу.',
+      'Общая смета труда условно равна 25% постоянных расходов, резерв на социальные платежи — 20% этой сметы. Это одинаковые учебные суммы для всех форм, а не расчёт зарплаты каждого участника или страховых обязательств.',
+      'НДС, амортизация, кредиты, стартовые вложения и выплаты владельцам отдельно не рассчитаны. Остаток не равен полной экономической прибыли или личному доходу.',
       ...(farming ? ['Это условный месяц сельхоздеятельности. Сезонность, урожайность и допустимость ЕСХН проверяются отдельно; КФХ не получает налоговый режим автоматически.'] : []),
       ...(answers.activity === 'special' ? ['Деятельность пока не определена: исходные числа особенно условны. Уточните продукт и разрешительные условия.'] : []),
     ],
@@ -68,6 +71,7 @@ function commercialExample(answers, keys) {
 }
 
 function budgetExample(answers, keys) {
+  const scale = scales[answers.scale] ?? scales.small;
   const mainKey = keys[0];
   const participants = Math.max(1, Number(answers.owners) || 5);
   let activity, receipts, spending;
@@ -78,8 +82,8 @@ function budgetExample(answers, keys) {
   if (answers.purpose === 'social') {
     const base = budgetActivities[answers.socialGoal] ?? budgetActivities.services;
     activity = answers.socialGoal ? base.name : 'условная некоммерческая программа';
-    receipts = [[fundingSources[answers.fundingSource] ?? 'Плановые поступления', base.price * base.units]];
-    spending = [['Расходы на программу / услуги', base.variable * base.units], ['Содержание организации', base.fixed]];
+    receipts = [[fundingSources[answers.fundingSource] ?? 'Плановые поступления', base.price * base.units * scale.volume]];
+    spending = [['Расходы на программу / услуги', base.variable * base.units * scale.volume], ['Содержание организации', base.fixed * scale.expenses]];
     caveats.push('Число учредителей не приравнивается к числу клиентов, благополучателей или доноров. Объём программы здесь задан отдельно в примере.');
   } else if (answers.purpose === 'propertyGoal') {
     const property = mainKey === 'property';
@@ -89,11 +93,14 @@ function budgetExample(answers, keys) {
       ? [['Содержание и обслуживание имущества', participants * 3500], ['Резерв на ремонт', participants * 500]]
       : [['Закупка для участников', participants * 1600], ['Организация и доставка', 1000]];
     caveats.push('Для простоты число плательщиков здесь равно указанному числу участников. Реальные собственники, площадь, тарифы и состав членов определяются отдельно.');
+    receipts = receipts.map(([label, amount]) => [label + `; коэффициент объёма работ ×${scale.expenses}`, amount * scale.expenses]);
+    spending = spending.map(([label, amount]) => [label, amount * scale.expenses]);
+    caveats.push('Для имущества и закупок масштаб меняет условный объём работ на одного участника и смету, а не число учредителей.');
   }
   return {
     kind: 'budget', activity, receipts: entries(receipts), spending: entries(spending),
-    scale: { name: 'объём учебной сметы' },
-    profiles: keys.map(key => ({ ...financeProfiles[key], key, contributions: 0 })),
+    scale,
+    profiles: keys.map(key => ({ ...financeProfiles[key], key, admin: financeProfiles[key].admin * scale.expenses, contributions: 0 })),
     explanation: 'Смета показывает, хватит ли плановых поступлений на работу и содержание организации.',
     caveats,
   };
@@ -140,9 +147,16 @@ export function compareFinances(answers, ranking, demand = 'plan', { includePrel
     const baseline = example.kind === 'commercial'
       ? calculate(example.plan, profile)
       : calculateBudget(example, profile);
+    const scenario = baseline.scenarios[demandIndex[demand] ?? 1];
+    const current = { ...baseline, ...scenario };
     return {
       ...baseline,
-      ...baseline.scenarios[demandIndex[demand]],
+      ...scenario,
+      margin: current.revenue ? current.net / current.revenue * 100 : null,
+      ...(example.kind === 'budget' ? {
+        fundingGap: money(Math.max(0, -current.net)),
+        coverage: current.operatingCost > 0 ? current.revenue / current.operatingCost * 100 : null,
+      } : { firstYear: current.net * 12 - current.startup }),
       key: profile.key,
       name: profile.name,
       profile,

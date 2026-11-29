@@ -1,5 +1,6 @@
 import { candidate, isUnconfirmed } from './candidate.mjs';
 import { nonprofitCandidates, sharedCandidates } from './organizationCandidates.mjs';
+import { scoreCandidates } from './scoring.mjs';
 
 export { forms } from './forms.mjs';
 export { isEligible } from './candidate.mjs';
@@ -24,7 +25,7 @@ export function needsCapitalAnswer(answers) {
 }
 
 function capitalRules(capitalAmount, minimum, name) {
-  const known = typeof capitalAmount === 'string' && capitalAmount.trim() !== '';
+  const known = typeof capitalAmount === 'string' && capitalAmount.trim() !== '' && Number.isFinite(Number(capitalAmount));
   const formatted = capitalFormatter.format(minimum);
   return {
     met: known && Number(capitalAmount) >= minimum,
@@ -191,6 +192,7 @@ function sortStatus(row) {
 
 export function decisionFor(ranking) {
   const [first] = ranking;
+  if (!first) return { best: null, needsClarification: false };
   return {
     best: sortStatus(first) === 0 ? first : null,
     needsClarification: sortStatus(first) === 1,
@@ -198,5 +200,6 @@ export function decisionFor(ranking) {
 }
 
 export function rank(answers) {
-  return candidatesFor(answers).sort((left, right) => sortStatus(left) - sortStatus(right));
+  return scoreCandidates(answers, candidatesFor(answers)).sort((left, right) =>
+    sortStatus(left) - sortStatus(right) || Number(left.secondary) - Number(right.secondary) || right.score - left.score || left.key.localeCompare(right.key));
 }

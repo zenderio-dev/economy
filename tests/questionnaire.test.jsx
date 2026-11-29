@@ -47,7 +47,7 @@ const scale = 'Какой масштаб проекта планируете н�
 const funding = 'Как планируете привлекать инвесторов?';
 const risk = 'Готовы ли учредители отвечать личным имуществом по долгам проекта?';
 const business = 'Да, если решат её распределить';
-const nonprofit = 'Нет, прибыль пойдёт на работу проекта';
+const nonprofit = 'Нет, распределение прибыли между учредителями не предусмотрено';
 const noInvestors = 'Не планируем привлекать инвесторов как совладельцев';
 
 async function fillBusiness(user, selectedFeature = noFeatures) {
@@ -143,7 +143,7 @@ test('добавляет уточнения внизу по данным про�
   await choose(user, funding, 'Выпустим акции для определённого круга инвесторов');
   expect(visibleNumbers()).toHaveLength(7);
   await choose(user, profitQuestion, nonprofit);
-  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.']);
+  expect(visibleNumbers()).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.', '9.']);
   expect(trigger(funding)).toBeTruthy();
   expect(screen.getByRole('radiogroup', { name: risk })).toBeTruthy();
 });
@@ -265,7 +265,7 @@ test('показывает объяснение для каждого вопро
   expect(details.open).toBe(true);
   expect(within(details).getByRole('link', { name: /Закон об АО/ })).toBeTruthy();
   const questions = document.querySelectorAll('summary[id]');
-  expect(questions).toHaveLength(16);
+  expect(questions).toHaveLength(18);
   for (const entry of questions) {
     expect(entry.closest('details').querySelector('p').textContent.length).toBeGreaterThan(0);
   }
@@ -339,4 +339,30 @@ test('объясняет конфликт акций и некоммерческ
   await choose(user, funding, noInvestors);
   submit();
   expect(screen.getByRole('heading', {name: 'Рекомендация: Общественно полезный фонд'})).toBeTruthy();
+});
+
+test('не завершает подбор при неизвестном распределении прибыли даже с общей недвижимостью', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(feature(property));
+  await choose(user, scale, 'Малый');
+  answerNumber('Сколько будет учредителей?', '2');
+  await choose(user, profitQuestion, 'Пока не решили');
+  submit();
+  expect(screen.getByRole('status').textContent).toMatch(/Уточните/);
+  expect(screen.queryByRole('heading', { name: /^Рекомендация:/ })).toBeNull();
+});
+
+test('не подменяет выбранное учреждение другой формой при противоречивом числе собственников', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(feature(noFeatures));
+  await choose(user, scale, 'Малый');
+  answerNumber('Сколько будет учредителей?', '2');
+  await choose(user, profitQuestion, nonprofit);
+  await choose(user, 'Какую задачу будет решать организация?', 'Один собственник создаёт и финансирует организацию для оказания услуг');
+  await choose(user, 'Нужны ли официальные члены организации с правом голоса?', 'Нет, членство не нужно');
+  submit();
+  expect(screen.getByRole('status').textContent).toMatch(/единственным собственником/);
+  expect(screen.queryByRole('heading', { name: /^Рекомендация:/ })).toBeNull();
 });

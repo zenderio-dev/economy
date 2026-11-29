@@ -25,6 +25,10 @@ export function Questionnaire({ onChange, onSubmit }) {
 
   function submit(event) {
     event.preventDefault();
+    if (answers.profitDistribution === 'no' && answers.socialGoal === 'ownerServices' && Number(answers.owners) !== 1) {
+      setNotice('Для выбранного варианта с единственным собственником нужен один учредитель. Измените число учредителей или выберите другую задачу организации.');
+      return;
+    }
     const offersOwnership = ['partners', 'shares', 'public'].includes(answers.funding);
     if (answers.profitDistribution === 'no' && offersOwnership) {
       setNotice('Вы указали, что прибыль останется в проекте, и планируете сделать инвесторов совладельцами. Уточните, нужен ли коммерческий проект с совладением или финансирование без передачи части бизнеса.');
